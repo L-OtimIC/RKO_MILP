@@ -2,6 +2,7 @@
 #include <sys/time.h>
 #include <math.h>
 #include <cstring>
+#include <string>
 #include <ctime>
 #include <iostream>
 // Windows
@@ -47,6 +48,9 @@ bool useCutPool = false;
 
 // pool of constraints: constr_id -> TConstr
 std::unordered_map<int, TConstr> constraintPool;
+
+// key of each constraint in the pool (family + rhs + support) -> constr_id, to detect duplicates
+std::unordered_map<std::string, int> constrKeyToId;
 
 // auto-increment ID for new constraints
 std::atomic<int> nextConstrId(0);
@@ -264,6 +268,7 @@ int main(int argc, char *argv[ ])
 
             // reset constraint structures between runs
             constraintPool.clear();
+            constrKeyToId.clear();
             solToConstrs.clear();
             nextConstrId.store(0);
             nextSolId.store(0);

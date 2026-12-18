@@ -149,7 +149,10 @@ void DecrementConstraintCounters(const TSol &discarded)
             {
                 constrEntry->second.counter--;
                 if (constrEntry->second.counter == 0)
+                {
+                    constrKeyToId.erase(constrEntry->second.key);
                     constraintPool.erase(constrEntry);
+                }
             }
         }
         solToConstrs.erase(solEntry);
@@ -247,16 +250,11 @@ void UpdatePoolConstraints(TSol &s, const TProblemData &data)
     {
     for (TConstr &cut : cuts)
     {
-        // Search for an existing cut with the same coefficients and rhs
+        // Search for an existing cut with the same key (family + rhs + support)
         int foundId = -1;
-        for (auto &[id, constr] : constraintPool)
-        {
-            if (constr.rhs == cut.rhs && constr.coeff == cut.coeff)
-            {
-                foundId = id;
-                break;
-            }
-        }
+        auto keyEntry = constrKeyToId.find(cut.key);
+        if (keyEntry != constrKeyToId.end())
+            foundId = keyEntry->second;
 
         if (foundId == -1)
         {
@@ -264,7 +262,8 @@ void UpdatePoolConstraints(TSol &s, const TProblemData &data)
             int newId = nextConstrId.fetch_add(1);
             cut.id      = newId;
             cut.counter = 1;
-            constraintPool[newId] = cut;
+            constrKeyToId[cut.key] = newId;
+            constraintPool[newId] = std::move(cut);
             foundId = newId;
             newCut = true;
         }

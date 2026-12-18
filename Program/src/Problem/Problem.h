@@ -230,6 +230,17 @@ std::vector<TConstr> Separate(const TSol &s, const TProblemData &data)
         }
     }
 
+    // key of a cut: family letter + rhs + mask of the edges with nonzero coefficient.
+    // It identifies the inequality itself, so two vertex sets that yield the same
+    // inequality (possible in sparse graphs) get the same key
+    auto cutKey = [&](char family, const TConstr &cut) {
+        std::string key = family + std::to_string((int)cut.rhs) + '|';
+        key.reserve(key.size() + data.nE);
+        for (int e = 0; e < data.nE; e++)
+            key += (cut.coeff[e] != 0.0 ? '1' : '0');
+        return key;
+    };
+
     // 4. test both families in each component and build the violated cuts
     for (int c = 0; c < nComp; c++)
     {
@@ -246,6 +257,7 @@ std::vector<TConstr> Separate(const TSol &s, const TProblemData &data)
                     cut.coeff[e] = 1.0;
             }
             cut.rhs = size - 1;
+            cut.key = cutKey('F', cut);
             cuts.push_back(cut);
         }
 
@@ -263,6 +275,7 @@ std::vector<TConstr> Separate(const TSol &s, const TProblemData &data)
                         cut.coeff[e] = -1.0;
                 }
                 cut.rhs = -rhsS;
+                cut.key = cutKey('S', cut);
                 cuts.push_back(cut);
             }
         }

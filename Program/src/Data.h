@@ -28,6 +28,7 @@ struct TConstr
     std::vector <double> coeff; // Coeficientes multiplicadores d_j
     double rhs = 0.0;           // Right-hand side c_i (d^T x <= rhs)
     int counter = 0;            // Number of pool solutions that reference this constraint
+    std::string key;            // Identifies the inequality (family + rhs + support) to detect duplicates
 };
 
 /***********************************************************************************

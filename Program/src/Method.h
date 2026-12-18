@@ -209,6 +209,12 @@ void UpdatePoolSolutions(TSol &s, const char* mh, const int debug)
 
         pool[i] = s;
     }
+    else
+    {
+        // Not inserted: s may still carry the id of the solution it was copied from.
+        // Clear it so that UpdatePoolConstraints does not separate it.
+        s.id = -1;
+    }
 }
 
 /************************************************************************************

@@ -1,0 +1,20 @@
+Instâncias do CFP, copiadas de cfp-master/instances
+
+debug/test1.txt  - 10 vértices, grafo esparso, para debug e teste unitário
+debug/test1_otimos.txt - ótimos da test1 para k = 2 a 6 (força bruta)
+n30/   crd300-crd309  - 30 vértices (10 instâncias)
+n50/   crd500-crd509  - 50 vértices (10 instâncias)
+n70/   crd700-crd709  - 70 vértices (10 instâncias)
+n100/  crd100-crd109  - 100 vértices (10 instâncias)
+
+Formato:
+  linha 1: n (número de vértices)
+  depois:  matriz n x n de pesos das arestas, inteiros separados por espaço
+
+As crd* são grafos completos: matriz simétrica, sem zeros fora da diagonal
+(distância euclidiana truncada).
+A test1.txt é diferente: só o triângulo superior está preenchido, e 0 significa
+que a aresta não existe. O leitor precisa tratar esse caso.
+
+O k NÃO está no arquivo: no código original ele é passado na linha de comando
+(-k=3, -k=4, ...). Nos scripts, os valores usados nas crd vão de k = 3 a 10.

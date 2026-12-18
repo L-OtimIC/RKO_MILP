@@ -25,7 +25,9 @@ void WriteSolutionScreen(const char *algorithms[], int numMH, TSol s,
 	for (int i=0; i<data.n; i++)
 		printf("%.3lf ", s.rk[i]);
 
-	printf("\nofv: %.5lf", s.ofv); 
+	printf("\nofv: %.5lf", s.ofv);
+	PrintSolution(stdout, s, data);
+	printf("\nCuts in pool: %d", (int)constraintPool.size());
 	printf("\nTotal time: %.3f",timeTotal);
 	printf("\nBest time: %.3f\n\n",timeBest);
 
@@ -69,6 +71,7 @@ void WriteSolution(const char *algorithms[], int numMH, TSol s,
 		fprintf(solFile,"%.3lf ", s.rk[i]);
 
 	fprintf(solFile,"\nofv: %lf", s.ofv);
+	PrintSolution(solFile, s, data);
   	fprintf(solFile,"\nBest time: %.3f",timeBest);
 	fprintf(solFile,"\nTotal time:%.3f \n",timeTotal);
 
@@ -81,7 +84,7 @@ void WriteSolution(const char *algorithms[], int numMH, TSol s,
 *************************************************************************************/
 void WriteResults(const char *algorithms[], int numMH, double ofv, 
 				  double ofvAverage, std::vector <double> ofvs, float timeBest, 
-				  float timeTotal, char instance[])
+				  float timeTotal, char instance[], const TProblemData &data)
 {
 	char name[256]="../Results/Results_RKO";
 	if (useCutPool) strcat(name,"_cuts");
@@ -96,7 +99,7 @@ void WriteResults(const char *algorithms[], int numMH, double ofv,
 		exit(1);
 	}
 
-	fprintf(File,"\n%s\t", instance);
+	fprintf(File,"\n%s\t%d\t", instance, data.k);
 	for (int i=0; i<numMH; i++)
 		fprintf(File,"%s | ", algorithms[i]);
 

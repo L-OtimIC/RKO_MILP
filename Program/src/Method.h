@@ -209,6 +209,21 @@ void UpdatePoolSolutions(TSol &s, const char* mh, const int debug)
 }
 
 /************************************************************************************
+ Method: ReevaluatePoolSolutions
+ Description: Decodes every solution of the elite pool again with the current
+              constraint pool and keeps the pool sorted in increasing order of ofv.
+              Called by UpdatePoolConstraints, i.e. inside the critical section that
+              protects the elite pool.
+ *************************************************************************************/
+void ReevaluatePoolSolutions(const TProblemData &data)
+{
+    for (int i = 0; i < (int)pool.size(); i++)
+        pool[i].ofv = Decoder(pool[i], data);
+
+    std::stable_sort(pool.begin(), pool.end(), sortByFitness);
+}
+
+/************************************************************************************
  Method: UpdatePoolConstraints
  Description: Calls Separate for one solution, adds new cuts to constraintPool, and
               records each cut ID in solToConstrs[s.id]. If a cut already exists
@@ -222,6 +237,9 @@ void UpdatePoolConstraints(TSol &s, const TProblemData &data)
 
     // Separate does not touch the pools, so it runs outside the critical section.
     std::vector<TConstr> cuts = Separate(s, data);
+
+    // whether at least one new cut entered the constraint pool
+    bool newCut = false;
 
     // pool_lock is the same lock held by Decoder when it reads constraintPool,
     // so writes here and reads in Decoder cannot run concurrently.
@@ -248,6 +266,7 @@ void UpdatePoolConstraints(TSol &s, const TProblemData &data)
             cut.counter = 1;
             constraintPool[newId] = cut;
             foundId = newId;
+            newCut = true;
         }
         else
         {
@@ -259,6 +278,13 @@ void UpdatePoolConstraints(TSol &s, const TProblemData &data)
         solToConstrs[s.id].push_back(foundId);
     }
     } // end pool_lock
+
+    // The ofv of the elite solutions was computed with the constraint pool of the
+    // moment each one entered. When new cuts arrive, decode them again so that they
+    // are compared under the same cuts (Algorithm 2: if P changed, decode again).
+    // Decoder takes pool_lock itself, so it must be called outside the block above.
+    if (newCut)
+        ReevaluatePoolSolutions(data);
 }
 
 

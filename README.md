@@ -25,15 +25,16 @@ https://doi.org/10.48550/arXiv.2411.04293
 
 ## Scope
 
-This code has been designed to solve the Knapsack Problem (KP). To solve other problems, users only need to configure the Problem.h file.
+This branch solves the Constrained Forest Problem (CFP): find a minimum-weight spanning forest in which every connected component is a tree with at least k vertices. Each random key corresponds to one edge (x_e = 1 if the key is >= 0.5). With `--cuts`, the subtour elimination (F) and minimum component size (S) inequalities are separated heuristically and penalised in the decoder.
 
 
 ## Running the algorithm
 
 * Enter the Program directory: `cd Program`
 * Run the make command: `make rebuild`
-* Run the RKO: `./runRKO ../Instances/KP/kp50.txt T`, where T is the maximum running time (in seconds)
-* In Windows: runRKO.exe ../Instances/KP/kp50.txt T
+* Run the RKO: `./runRKO ../Instances/CFP/n30/crd300.txt T k [--cuts]`, where T is the maximum running time (in seconds) and k is the minimum number of vertices per component (2 <= k <= n)
+* In Windows: runRKO.exe ../Instances/CFP/n30/crd300.txt T k [--cuts]
+* Instances and their format are described in `Instances/CFP/LEIA-ME.txt`
 
 * Or compile via terminal: `g++ -std=c++20 -o runRKO main.cpp -O3 -fopenmp`
 

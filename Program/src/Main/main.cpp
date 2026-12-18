@@ -85,16 +85,17 @@ int main(int argc, char *argv[ ])
     // name of the instance
     char nameInstance[256];  
 
-    if (argc < 3) {
-        printf("\nUsage: %s <instance> <maxTime> [--cuts]\n", argv[0]);
+    if (argc < 4) {
+        printf("\nUsage: %s <instance> <maxTime> <k> [--cuts]\n", argv[0]);
         exit(1);
     }
 
     strncpy(nameInstance,argv[1],255);
     runData.MAXTIME = std::stoi(argv[2]);
+    int kCFP = std::stoi(argv[3]);
 
     // optional flags
-    for (int i = 3; i < argc; i++) {
+    for (int i = 4; i < argc; i++) {
         if (strcmp(argv[i], "--cuts") == 0)
             useCutPool = true;
         else {
@@ -200,8 +201,16 @@ int main(int argc, char *argv[ ])
 
     // input: read data of the instance problem
     TProblemData data;     
-    ReadData(nameInstance, data);      
-    
+    ReadData(nameInstance, data);
+
+    // k of the CFP (minimum number of vertices per component), 2 <= k <= n
+    if (kCFP < 2 || kCFP > data.nV) {
+        printf("\nERROR: k must satisfy 2 <= k <= %d (k = %d)\n", data.nV, kCFP);
+        exit(1);
+    }
+    data.k = kCFP;
+    printf("\nVertices: %d | Edges: %d | k: %d\n", data.nV, data.nE, data.k);
+
     double foBest = INFINITY,
            foAverage = 0.0;
 
@@ -294,8 +303,16 @@ int main(int argc, char *argv[ ])
                     end_time = get_time_in_seconds();
 
                     // store the best solution found
-                    if (pool[0].ofv < bestSolutionRun.ofv)
-                        bestSolutionRun = pool[0];
+                    // (with cuts, its ofv may have been computed under fewer cuts:
+                    //  decode it again so both are compared under the same cut pool)
+                    #pragma omp critical
+                    {
+                        if (useCutPool)
+                            bestSolutionRun.ofv = Decoder(bestSolutionRun, data);
+
+                        if (pool[0].ofv < bestSolutionRun.ofv)
+                            bestSolutionRun = pool[0];
+                    }
 
                     // restart the pool of solutions in case of restart
                     if (end_time - start_time < runData.MAXTIME)
@@ -338,7 +355,7 @@ int main(int argc, char *argv[ ])
     if (!runData.debug)
     {
         WriteSolution(algorithms, NUM_MH, bestSolution, timeBest, timeTotal, nameInstance, data);
-        WriteResults(algorithms, NUM_MH, foBest, foAverage, ofvs, timeBest, timeTotal, nameInstance);
+        WriteResults(algorithms, NUM_MH, foBest, foAverage, ofvs, timeBest, timeTotal, nameInstance, data);
     }
     else
     {

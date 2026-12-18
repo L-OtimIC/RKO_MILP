@@ -1,5 +1,7 @@
 // *******************************************************************
-//      file with specific functions to solve Knapsack problem
+//      file with specific functions to solve the Constrained Forest
+//      Problem (CFP): minimum-weight spanning forest in which every
+//      connected component is a tree with at least k vertices
 // *******************************************************************
 #ifndef _PROBLEM_H
 #define _PROBLEM_H
@@ -8,14 +10,22 @@
 
 struct TProblemData
 {
-    int n;                                      // size of the RKO vector 
+    int n;                                      // size of the RKO vector (= number of edges)
 
     // other variables of the problem at hand
-    int nItems;                                 // number of items
-    int cap;                                    // capacity of the knapsack
-    std::vector <int> w;                        // weigth of the items
-    std::vector <int> b;                        // prize of the items
+    int nV;                                     // number of vertices
+    int nE;                                     // number of edges
+    int k;                                      // minimum number of vertices per component (command line)
+    std::vector <int> eu;                       // first endpoint of each edge
+    std::vector <int> ev;                       // second endpoint of each edge
+    std::vector <int> w;                        // weight of each edge
 };
+
+// penalty per unit of violation of a cut in the pool (lambda of eq. 2.4)
+const double LAMBDA = 100000.0;
+
+// tolerance used to decide whether a cut is violated
+const double EPS_VIOL = 1e-6;
 
 
 //-------------------------- FUNCTIONS OF SPECIFIC PROBLEM --------------------------
@@ -24,9 +34,13 @@ struct TProblemData
 /************************************************************************************
  Method: ReadData
  Description: read the input data
+              Format: n followed by an n x n matrix of integer weights.
+              Edge {i,j} exists if M[i][j] > 0 or M[j][i] > 0, which covers both the
+              complete symmetric matrices (crd*) and the upper-triangular ones (test1).
+              k is not in the file: it is set in main from the command line.
 *************************************************************************************/
 void ReadData(char name[], TProblemData &data)
-{ 
+{
     FILE *arq;
     arq = fopen(name,"r");
 
@@ -38,61 +52,68 @@ void ReadData(char name[], TProblemData &data)
     }
 
     // => read data
-    int dummy = fscanf(arq, "%d", &data.nItems);
-    dummy = fscanf(arq, "%d", &data.cap);
-    
-    //  weigth of items
-    data.w.clear();
-    data.w.resize(data.nItems);
-
-    // prize of items
-    data.b.clear();
-    data.b.resize(data.nItems);
-
-    for (int k=0; k<data.nItems; k++)
+    if (fscanf(arq, "%d", &data.nV) != 1 || data.nV < 2)
     {
-        dummy = fscanf(arq, "%d", &data.b[k]);
-        dummy = fscanf(arq, "%d", &data.w[k]);
+        printf("\nERROR: invalid number of vertices in %s\n", name);
+        exit(1);
     }
-    
-    // define the random-key vector size
-    data.n = data.nItems;
+
+    std::vector <int> M(data.nV * data.nV);
+    for (int i = 0; i < data.nV * data.nV; i++)
+    {
+        if (fscanf(arq, "%d", &M[i]) != 1)
+        {
+            printf("\nERROR: weight matrix of %s is incomplete\n", name);
+            exit(1);
+        }
+    }
+    fclose(arq);
+
+    // number the edges i < j
+    data.eu.clear();
+    data.ev.clear();
+    data.w.clear();
+    for (int i = 0; i < data.nV; i++)
+    {
+        for (int j = i + 1; j < data.nV; j++)
+        {
+            int wij = std::max(M[i * data.nV + j], M[j * data.nV + i]);
+            if (wij > 0)
+            {
+                data.eu.push_back(i);
+                data.ev.push_back(j);
+                data.w.push_back(wij);
+            }
+        }
+    }
+    data.nE = (int)data.w.size();
+
+    // define the random-key vector size: one key per edge
+    data.n = data.nE;
 }
 
 /************************************************************************************
- Method: Decoder 
+ Method: Decoder
  Description: mapping the random-key solution into a problem solution
+              x_e = 1 if phi_e >= 0.5, and 0 otherwise
 *************************************************************************************/
 double Decoder(TSol &s, const TProblemData &data)
-{   
-    // create a solution of the KP
-    std::vector <int> sol(data.n, 0);                        
+{
+    // create a solution of the CFP
+    std::vector <int> sol(data.n, 0);
     for (int i = 0; i < data.n; i++)
     {
-        if (s.rk[i] > 0.5)
+        if (s.rk[i] >= 0.5)
             sol[i] = 1;
     }
 
-    // calculate the objective function value
+    // calculate the objective function value (minimization)
     double cost = 0;
-    int totalW = 0;
     for (int i = 0; i < data.n; i++)
     {
         if (sol[i] == 1)
-        {
-            cost += data.b[i];
-            totalW += data.w[i];
-        }
+            cost += data.w[i];
     }
-
-    #define MAX(x,y) ((x)<(y) ? (y) : (x))
-
-    // penalty infeasible solutions
-    int infeasible = ((data.cap)<(totalW) ? (totalW - data.cap) : (0));
-    cost = cost - (100000.0 * infeasible);
-
-    // change to minimization problem
-    cost = cost * -1;
 
     // Penalise solution according to constraints within pool
     if (useCutPool)
@@ -105,7 +126,7 @@ double Decoder(TSol &s, const TProblemData &data)
                     if(sol[i] == 1) lhs += sol[i] * cut.coeff[i];
                 }
                 double infeasibility = lhs - cut.rhs;
-                cost += 100000 * (infeasibility > 0.0 ? infeasibility : 0.0);
+                cost += LAMBDA * (infeasibility > 0.0 ? infeasibility : 0.0);
             }
         }
     }
@@ -118,55 +139,132 @@ double Decoder(TSol &s, const TProblemData &data)
  Method: Separate
  Description: Problem-specific separation method to generate violated cuts (d^T x <= rhs)
               Returns a set of violated cuts for the given solution.
-              (To be implemented by the user for the specific problem)
+
+              Heuristic separation of the two exponential families of the CFP:
+              1. round phi only to build G' = (V, {e : phi_e >= 0.5});
+              2. find the connected components C of G' by BFS;
+              3. measure the violation of each family with the ORIGINAL values of phi,
+                 over every edge of E (including those rounded to 0):
+                 (F) sum_{E(C)} phi_e > |C| - 1
+                     -> cut  sum_{E(C)} x_e <= |C| - 1
+                 (S) sum_{E(C)} phi_e + sum_{delta(C)} phi_e < |C| - floor(|C|/k),  |C| >= 2
+                     -> cut -sum_{E(C) U delta(C)} x_e <= -|C| + floor(|C|/k)
+              Only violated cuts are returned. Duplicates across solutions are handled
+              by UpdatePoolConstraints.
 *************************************************************************************/
 std::vector<TConstr> Separate(const TSol &s, const TProblemData &data)
 {
-    // TODO: Implement the separation problem
-    // return {};
-
-    // Heuristic separation of cover inequalities for the relaxed knapsack problem
-    // i.e., when variables are assumed as continuous. For exact separation, one
-    // has to transform them to integer ones.
     std::vector<TConstr> cuts;
-    std::vector ratios(data.n, std::tuple<int, double>{});
 
-    for (int i = 0; i < data.n; i++) {
-        ratios[i] = { i, (1.0 - s.rk[i]) / data.w[i] };
+    const int nV = data.nV;
+
+    // Separate runs concurrently in several threads and data is shared and const:
+    // each thread allocates its own buffers once and only updates them afterwards
+    thread_local std::vector <char> adj;            // adjacency matrix of G' (nV x nV)
+    thread_local std::vector <int>  comp;           // component of each vertex
+    thread_local std::vector <int>  queue;          // BFS queue
+    thread_local std::vector <int>  compSize;       // number of vertices of each component
+    thread_local std::vector <double> sumIn;        // sum of phi over E(C)
+    thread_local std::vector <double> sumCut;       // sum of phi over delta(C)
+
+    if ((int)comp.size() != nV)
+    {
+        adj.assign(nV * nV, 0);
+        comp.assign(nV, -1);
+        queue.assign(nV, 0);
+        compSize.assign(nV, 0);
+        sumIn.assign(nV, 0.0);
+        sumCut.assign(nV, 0.0);
     }
-    std::sort(ratios.begin(), ratios.end(), [](const auto &a, const auto &b) {
-      return std::get<1>(a) < std::get<1>(b);
-    });
 
-    for (int i = 0; i < data.n; i++) {
-        std::vector <int> cover;
-        cover.reserve(data.n);
-
-        // Add items within cover set by their benefit-cost ratio
-        double sum_weights = 0.0;
-        for (int j = i; j < data.n && sum_weights <= data.cap; j++) {
-            const auto [item, _] = ratios[j];
-            sum_weights += data.w[item];
-            cover.push_back(item);
+    // 1. build G' from the rounded keys
+    std::fill(adj.begin(), adj.end(), 0);
+    for (int e = 0; e < data.nE; e++)
+    {
+        if (s.rk[e] >= 0.5)
+        {
+            adj[data.eu[e] * nV + data.ev[e]] = 1;
+            adj[data.ev[e] * nV + data.eu[e]] = 1;
         }
+    }
 
-        // Not a cover (all items fit in the knapsack): the cut would remove feasible solutions
-        if (sum_weights <= data.cap)
-            continue;
+    // 2. connected components of G' by (iterative) BFS
+    std::fill(comp.begin(), comp.end(), -1);
+    int nComp = 0;
+    for (int r = 0; r < nV; r++)
+    {
+        if (comp[r] != -1) continue;
 
-        // Check whether the built forms a violated cut, otherwise drop it
-        double lhs = 0.0;
-        TConstr cut { };
-        cut.coeff.resize(data.n, 0.0);
-        for (const int item : cover) {
-            lhs += 1.0 - s.rk[item];
-            cut.coeff[item] = 1.0;
+        int head = 0, tail = 0;
+        queue[tail++] = r;
+        comp[r] = nComp;
+        while (head < tail)
+        {
+            int u = queue[head++];
+            for (int v = 0; v < nV; v++)
+            {
+                if (adj[u * nV + v] && comp[v] == -1)
+                {
+                    comp[v] = nComp;
+                    queue[tail++] = v;
+                }
+            }
         }
+        compSize[nComp] = tail;
+        nComp++;
+    }
 
-        // Violated cut of the form \sum_{j \in C} x_j \leq |C| - 1
-        if (lhs < 1.0 - 1e-6) {
-            cut.rhs = static_cast<double>(cover.size()) - 1.0;
+    // 3. sums of the ORIGINAL phi over E(C) and delta(C), for every component at once
+    std::fill(sumIn.begin(), sumIn.begin() + nComp, 0.0);
+    std::fill(sumCut.begin(), sumCut.begin() + nComp, 0.0);
+    for (int e = 0; e < data.nE; e++)
+    {
+        int cu = comp[data.eu[e]];
+        int cv = comp[data.ev[e]];
+        if (cu == cv)
+            sumIn[cu] += s.rk[e];
+        else
+        {
+            sumCut[cu] += s.rk[e];
+            sumCut[cv] += s.rk[e];
+        }
+    }
+
+    // 4. test both families in each component and build the violated cuts
+    for (int c = 0; c < nComp; c++)
+    {
+        int size = compSize[c];
+
+        // (F) subtour elimination: sum_{E(C)} x_e <= |C| - 1
+        if (sumIn[c] > size - 1 + EPS_VIOL)
+        {
+            TConstr cut { };
+            cut.coeff.assign(data.n, 0.0);
+            for (int e = 0; e < data.nE; e++)
+            {
+                if (comp[data.eu[e]] == c && comp[data.ev[e]] == c)
+                    cut.coeff[e] = 1.0;
+            }
+            cut.rhs = size - 1;
             cuts.push_back(cut);
+        }
+
+        // (S) minimum component size: sum_{E(C) U delta(C)} x_e >= |C| - floor(|C|/k)
+        if (size >= 2)
+        {
+            int rhsS = size - size / data.k;
+            if (sumIn[c] + sumCut[c] < rhsS - EPS_VIOL)
+            {
+                TConstr cut { };
+                cut.coeff.assign(data.n, 0.0);
+                for (int e = 0; e < data.nE; e++)
+                {
+                    if (comp[data.eu[e]] == c || comp[data.ev[e]] == c)
+                        cut.coeff[e] = -1.0;
+                }
+                cut.rhs = -rhsS;
+                cuts.push_back(cut);
+            }
         }
     }
 
@@ -174,11 +272,87 @@ std::vector<TConstr> Separate(const TSol &s, const TProblemData &data)
 }
 
 /************************************************************************************
+ Method: CheckSolution
+ Description: Independent of the cut pool: decodes s and checks whether x is a
+              k-forest (no cycle and every component with at least k vertices).
+              Returns the real cost (without penalties) and the number of edges in
+              cycles / components smaller than k.
+*************************************************************************************/
+struct TCheck
+{
+    double cost = 0.0;          // sum of w_e x_e
+    int nEdges = 0;             // number of edges with x_e = 1
+    int nComp = 0;              // number of components
+    int nCycleEdges = 0;        // edges that close a cycle
+    int nSmallComp = 0;         // components with fewer than k vertices
+    bool feasible = false;
+};
+
+TCheck CheckSolution(const TSol &s, const TProblemData &data)
+{
+    TCheck chk;
+
+    // union-find over the vertices
+    std::vector <int> parent(data.nV), size(data.nV, 1);
+    std::iota(parent.begin(), parent.end(), 0);
+    auto find = [&](int a) {
+        while (parent[a] != a) { parent[a] = parent[parent[a]]; a = parent[a]; }
+        return a;
+    };
+
+    for (int e = 0; e < data.nE; e++)
+    {
+        if (s.rk[e] < 0.5) continue;
+        chk.cost += data.w[e];
+        chk.nEdges++;
+        int a = find(data.eu[e]), b = find(data.ev[e]);
+        if (a == b) { chk.nCycleEdges++; continue; }
+        if (size[a] < size[b]) std::swap(a, b);
+        parent[b] = a;
+        size[a] += size[b];
+    }
+
+    for (int v = 0; v < data.nV; v++)
+    {
+        if (find(v) != v) continue;
+        chk.nComp++;
+        if (size[v] < data.k) chk.nSmallComp++;
+    }
+
+    chk.feasible = (chk.nCycleEdges == 0 && chk.nSmallComp == 0);
+    return chk;
+}
+
+/************************************************************************************
+ Method: PrintSolution
+ Description: Write the decoded forest (edges, real cost and feasibility) in a file
+*************************************************************************************/
+void PrintSolution(FILE *out, const TSol &s, const TProblemData &data)
+{
+    TCheck chk = CheckSolution(s, data);
+
+    fprintf(out, "\nk: %d", data.k);
+    fprintf(out, "\nEdges (%d):", chk.nEdges);
+    for (int e = 0; e < data.nE; e++)
+    {
+        if (s.rk[e] >= 0.5)
+            fprintf(out, " (%d,%d)", data.eu[e], data.ev[e]);
+    }
+    fprintf(out, "\nCost: %.0lf", chk.cost);
+    fprintf(out, "\nComponents: %d", chk.nComp);
+    fprintf(out, "\nFeasible: %s", chk.feasible ? "yes" : "no");
+    if (!chk.feasible)
+        fprintf(out, " (cycle edges: %d, components with fewer than k vertices: %d)",
+                chk.nCycleEdges, chk.nSmallComp);
+}
+
+/************************************************************************************
  Method: FreeMemoryProblem
  Description: Free local memory allocate by Problem
 *************************************************************************************/
 void FreeMemoryProblem(TProblemData &data){
-    data.b.clear();
+    data.eu.clear();
+    data.ev.clear();
     data.w.clear();
 }
 

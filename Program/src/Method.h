@@ -164,8 +164,14 @@ void DecrementConstraintCounters(const TSol &discarded)
  Method: UpdatePoolSolutions
  Description: Update the pool with different solutions.
  *************************************************************************************/
-void UpdatePoolSolutions(TSol &s, const char* mh, const int debug)
+void UpdatePoolSolutions(TSol &s, const char* mh, const int debug, const TProblemData &data)
 {
+    // With cuts, s.ofv may have been computed before some of the cuts now in the pool
+    // (each metaheuristic keeps its own solutions): decode it again so that it is
+    // compared with the elite pool under the same cuts.
+    if (useCutPool)
+        s.ofv = Decoder(s, data);
+
     // Checks if it already exists in the pool
     bool exists = false;
     for (int i = 0; i < (int)pool.size(); i++) {

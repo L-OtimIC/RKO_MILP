@@ -203,7 +203,7 @@ void LNS(const TRunData &runData, const TProblemData &data)
                     // update the pool of solutions
                     #pragma omp critical
                     {
-                        UpdatePoolSolutions(s, method, runData.debug);
+                        UpdatePoolSolutions(s, method, runData.debug, data);
                         UpdatePoolConstraints(s, data);
                     }
                 }

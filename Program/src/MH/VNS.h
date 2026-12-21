@@ -154,7 +154,7 @@ void VNS(const TRunData &runData, const TProblemData &data)
                     // update the pool of solutions
                     #pragma omp critical
                     {
-                        UpdatePoolSolutions(sBestLine, method, runData.debug);
+                        UpdatePoolSolutions(sBestLine, method, runData.debug, data);
                         UpdatePoolConstraints(sBestLine, data);
                     }
                 }

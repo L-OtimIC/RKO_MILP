@@ -301,7 +301,7 @@ void GRASP(const TRunData &runData, const TProblemData &data)
                 // update the pool of solutions
                 #pragma omp critical
                 {
-                    UpdatePoolSolutions(sLineBest, method, runData.debug);
+                    UpdatePoolSolutions(sLineBest, method, runData.debug, data);
                     UpdatePoolConstraints(sLineBest, data);
                 }
             }

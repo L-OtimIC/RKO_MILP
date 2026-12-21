@@ -286,7 +286,7 @@ void PSO(const TRunData &runData, const TProblemData &data)
             // update the pool of solutions
             #pragma omp critical
             {
-                UpdatePoolSolutions(Gbest, method, runData.debug);
+                UpdatePoolSolutions(Gbest, method, runData.debug, data);
                 UpdatePoolConstraints(Gbest, data);
             }
         }

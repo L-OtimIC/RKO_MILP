@@ -278,7 +278,7 @@ void BRKGA(const TRunData &runData, const TProblemData &data)
             // Update pool of solutions
             #pragma omp critical
             {
-                UpdatePoolSolutions(Pop[0], method, runData.debug);
+                UpdatePoolSolutions(Pop[0], method, runData.debug, data);
                 UpdatePoolConstraints(Pop[0], data);
             }
         }

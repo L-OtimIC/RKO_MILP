@@ -235,7 +235,7 @@ void BRKGA_CS(const TRunData &runData, const TProblemData &data)
             // update the pool of solutions
             #pragma omp critical
             {
-                UpdatePoolSolutions(bestInd, method, runData.debug);
+                UpdatePoolSolutions(bestInd, method, runData.debug, data);
                 UpdatePoolConstraints(bestInd, data);
             }
         }
@@ -330,7 +330,7 @@ void BRKGA_CS(const TRunData &runData, const TProblemData &data)
                     // update the pool of solutions
                     #pragma omp critical
                     {
-                        UpdatePoolSolutions(bestInd, method, runData.debug);
+                        UpdatePoolSolutions(bestInd, method, runData.debug, data);
                         UpdatePoolConstraints(bestInd, data);
                     }
                 }

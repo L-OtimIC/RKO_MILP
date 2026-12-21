@@ -94,7 +94,7 @@ void ILS(const TRunData &runData, const TProblemData &data)
     RVND(sBest, data, runData.strategy, RKorder);
     #pragma omp critical
     {
-        UpdatePoolSolutions(sBest, method, runData.debug);
+        UpdatePoolSolutions(sBest, method, runData.debug, data);
         UpdatePoolConstraints(sBest, data);
     }
 
@@ -149,7 +149,7 @@ void ILS(const TRunData &runData, const TProblemData &data)
             // update the pool of solutions
             #pragma omp critical
             {
-                UpdatePoolSolutions(sBest, method, runData.debug);
+                UpdatePoolSolutions(sBest, method, runData.debug, data);
                 UpdatePoolConstraints(sBest, data);
             }
         }

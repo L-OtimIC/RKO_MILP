@@ -138,7 +138,7 @@ void IPR(const TRunData &runData, const TProblemData &data)
         // update the pool of solutions
         #pragma omp critical
         {
-            UpdatePoolSolutions(bestPath, method, runData.debug);
+            UpdatePoolSolutions(bestPath, method, runData.debug, data);
             UpdatePoolConstraints(bestPath, data);
         }
     }

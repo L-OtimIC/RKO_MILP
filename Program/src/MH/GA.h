@@ -243,7 +243,7 @@ void GA(const TRunData &runData, const TProblemData &data)
                 // update pool of solutions
                 #pragma omp critical
                 {
-                    UpdatePoolSolutions(bestInd, method, runData.debug);
+                    UpdatePoolSolutions(bestInd, method, runData.debug, data);
                     UpdatePoolConstraints(bestInd, data);
                 }
             }
@@ -256,7 +256,7 @@ void GA(const TRunData &runData, const TProblemData &data)
                 // update pool of solutions
                 #pragma omp critical
                 {
-                    UpdatePoolSolutions(bestInd, method, runData.debug);
+                    UpdatePoolSolutions(bestInd, method, runData.debug, data);
                     UpdatePoolConstraints(bestInd, data);
                 }
             }
@@ -282,7 +282,7 @@ void GA(const TRunData &runData, const TProblemData &data)
             // update pool of solutions
             #pragma omp critical
             {
-                UpdatePoolSolutions(bestInd, method, runData.debug);
+                UpdatePoolSolutions(bestInd, method, runData.debug, data);
                 UpdatePoolConstraints(bestInd, data);
             }
         }

@@ -115,7 +115,9 @@ double Decoder(TSol &s, const TProblemData &data)
             cost += data.w[i];
     }
 
-    // Penalise solution according to constraints within pool
+    // Penalise solution according to constraints within pool:
+    // the intensity of the violation is the left-hand side computed with the ORIGINAL
+    // random keys minus the right-hand side, multiplied by lambda
     if (useCutPool)
     {
         #pragma omp critical(pool_lock)
@@ -123,7 +125,7 @@ double Decoder(TSol &s, const TProblemData &data)
             for (const auto &[_, cut] : constraintPool){
                 double lhs = 0.0;
                 for (int i = 0; i < data.n; ++i) {
-                    if(sol[i] == 1) lhs += sol[i] * cut.coeff[i];
+                    lhs += s.rk[i] * cut.coeff[i];
                 }
                 double infeasibility = lhs - cut.rhs;
                 cost += LAMBDA * (infeasibility > 0.0 ? infeasibility : 0.0);
